@@ -33,7 +33,7 @@
 
     <div class="hdr-ctrls">
       <a class="btn btn-ghost hdr-portal-btn" href="admin.php">Creator Portal</a>
-      <button class="btn btn-ghost hdr-theme-btn" id="themeToggle" title="Toggle Theme"><span id="themeIcon">🌙</span> <span class="theme-lbl">Mode</span></button>
+      <button class="btn btn-ghost hdr-theme-btn" id="themeToggle" title="Toggle Theme"><span id="themeIcon">Dark</span> <span class="theme-lbl">Mode</span></button>
     </div>
   </div>
 </header>
