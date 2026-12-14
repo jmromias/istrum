@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>iStrum – Chord &amp; Lyrics Editor</title>
+  <meta name="description" content="iStrum: offline-capable PWA for placing guitar chords above lyrics."/>
+  <meta name="theme-color" content="#7c3aed"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
+  <link rel="apple-touch-icon" href="icons/icon.svg"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="iStrum"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+  <style>
+    /* ── Variables ─────────────────────────────────────────── */
+    :root {
+      --bg:        #0d0118;
+      --bg2:       #1a0533;
+      --bg-card:   #221044;
+      --glass:     rgba(255,255,255,0.04);
+      --glass-h:   rgba(255,255,255,0.08);
+      --border:    rgba(255,255,255,0.1);
+      --border-a:  rgba(168,85,247,0.4);
+      --txt:       #f1e8ff;
+      --txt2:      #b39ddb;
+      --txt-m:     #7c6b99;
+      --accent:    #a855f7;
+      --accent2:   #7c3aed;
+      --glow:      rgba(168,85,247,0.3);
+      --gradient:  linear-gradient(135deg,#a855f7,#7c3aed,#4f46e5);
+      --green:     #10b981;
+      --blue:      #3b82f6;
+      --amber:     #f59e0b;
+      --red:       #ef4444;
+      --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 24px;
+      --t: all 0.2s cubic-bezier(0.4,0,0.2,1);
+      --font: 'Inter',sans-serif;
+      --font-d: 'Space Grotesk',sans-serif;
+      --font-m: 'JetBrains Mono',monospace;
+
+      /* Paper (dark default) */
+      --p-bg:     #1e1e2e;
+      --p-border: #313244;
+      --p-txt:    #cdd6f4;
+      --p-chord:  #cba6f7;
+      --p-chord-b:#6c7086;
+      --p-sep:    #45475a;
+      --p-title:  #f5c2e7;
+      --p-lyric:  #cdd6f4;
+    }
+    body.light-mode {
+      --bg:#f0ecff; --bg2:#ede9fe; --bg-card:#fff;
+      --glass:rgba(124,58,237,0.05); --glass-h:rgba(124,58,237,0.1);
+      --border:rgba(124,58,237,0.15); --border-a:rgba(124,58,237,0.5);
+      --txt:#1e0d3b; --txt2:#5b21b6; --txt-m:#8b5cf6;
+      --accent:#7c3aed; --accent2:#5b21b6; --glow:rgba(124,58,237,0.2);
+
+      /* Light Paper */
+      --p-bg:      #ffffff;
+      --p-border:  #e0e0e0;
+      --p-txt:     #111111;
+      --p-chord:   #1a1a1a;
+      --p-chord-b: #bbbbbb;
+      --p-sep:     #dddddd;
+      --p-title:   #111111;
+      --p-lyric:   #111111;
+    }
+
+    /* ── Reset ─────────────────────────────────────────────── */
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden;transition:var(--t)}
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 20%,rgba(168,85,247,.08) 0%,transparent 50%),radial-gradient(ellipse at 80% 80%,rgba(99,102,241,.06) 0%,transparent 50%);pointer-events:none;z-index:0}
+
+    /* ── Layout ────────────────────────────────────────────── */
+    #app{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:0 20px 250px}
+
+    /* ── Header ────────────────────────────────────────────── */
+    header{position:sticky;top:0;z-index:200;padding:0 20px;margin:0 -20px;background:rgba(13,1,24,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+    body.light-mode header{background:rgba(240,236,255,.92)}
+    .header-inner{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 0;flex-wrap:wrap;justify-content:space-between}
+    
+    /* ── Logo ──────────────────────────────────────────────── */
+    .logo{display:flex;align-items:center;gap:8px;text-decoration:none;flex-shrink:0}
+    .logo-icon{width:34px;height:34px;background:#fff;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 2px 10px rgba(168,85,247,.25);flex-shrink:0}
+    .logo-icon img{width:26px;height:26px;object-fit:contain}
+    .logo-wm{font-family:var(--font-d);font-size:1.2rem;font-weight:700;letter-spacing:-.02em}
+    .logo-wm .i{color:#a855f7}
+    .logo-wm .s{color:var(--txt)}
+
+    /* ── Shared controls ───────────────────────────────────── */
+    .ctrl-grp{display:flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;background:var(--glass);border:1px solid var(--border);border-radius:var(--r-xl);transition:var(--t)}
+    .ctrl-grp:hover{background:var(--glass-h);border-color:var(--border-a)}
+    .ctrl-lbl{font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--txt-m);padding-left:4px}
+    .divider{width:1px;height:22px;background:var(--border);flex-shrink:0}
+    .hdr-ctrls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+
+    /* ── Buttons ───────────────────────────────────────────── */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 11px;border-radius:var(--r-md);border:none;cursor:pointer;font-family:var(--font);font-size:.77rem;font-weight:600;transition:var(--t);white-space:nowrap;user-select:none}
+    .btn:active{transform:scale(.95)}
+    .btn-primary{background:var(--gradient);color:#fff;box-shadow:0 2px 12px var(--glow)}
+    .btn-primary:hover{box-shadow:0 4px 20px var(--glow);transform:translateY(-1px)}
+    .btn-ghost{background:var(--glass);color:var(--txt2);border:1px solid var(--border)}
+    .btn-ghost:hover{background:var(--glass-h);color:var(--txt);border-color:var(--border-a)}
+    .btn-ghost.active{background:rgba(168,85,247,.15);color:var(--accent);border-color:var(--accent)}
+    .btn-success{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+    .btn-success:hover{background:rgba(16,185,129,.22)}
+    .btn-lib{background:rgba(59,130,246,.12);color:#60a5fa;border:1px solid rgba(59,130,246,.3)}
+    .btn-lib:hover{background:rgba(59,130,246,.22)}
+    .btn-view{background:rgba(99,102,241,.12);color:#a5b4fc;border:1px solid rgba(99,102,241,.3)}
+    .btn-view:hover{background:rgba(99,102,241,.22)}
+    .btn-exp{background:var(--glass);color:var(--txt2);border:1px solid var(--border);font-size:.72rem}
+    .btn-exp:hover{background:var(--glass-h);color:var(--txt);border-color:var(--border-a)}
+    .btn-amber{background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+    .btn-amber:hover{background:rgba(245,158,11,.22)}
+    .btn-danger{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+    .btn-danger:hover{background:rgba(239,68,68,.22)}
+    .btn-tr{width:28px;height:28px;padding:0;border-radius:var(--r-sm);font-size:.95rem;font-weight:700;background:rgba(168,85,247,.1);color:var(--accent);border:1px solid var(--border-a)}
+    .btn-tr:hover{background:rgba(168,85,247,.25)}
+    .tr-disp{font-family:var(--font-m);font-size:.78rem;color:var(--accent);min-width:26px;text-align:center;font-weight:700}
+
+    /* ── Dropdown (Details) ─────────────────────────────────── */
+    .dropdown { position: relative; display: inline-block; user-select: none; }
+    .dropdown > summary { list-style: none; user-select: none; cursor: pointer; }
+    .dropdown > summary::-webkit-details-marker { display: none; }
+    .drop-content { position: absolute; top: calc(100% + 6px); right: 0; background: rgba(26,5,51,0.95); backdrop-filter: blur(10px); border: 1px solid var(--border-a); border-radius: var(--r-md); box-shadow: 0 8px 32px rgba(0,0,0,0.5); padding: 8px; display: flex; flex-direction: column; gap: 8px; z-index: 1000; min-width: 140px; animation: slideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+    body.light-mode .drop-content { background: rgba(255,255,255,0.95); }
+    .drop-content .btn { justify-content: flex-start; padding: 8px 12px; }
+    .drop-content .ctrl-grp { width: 100%; justify-content: space-between; }
+    .drop-left { right: auto; left: 0; }
+    .dropdown[open] > summary { opacity: 0.8; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Hero ──────────────────────────────────────────────── */
+    .hero{padding:40px 0 24px;text-align:center}
+    .hero.hidden{display:none}
+    .hero-title{font-family:var(--font-d);font-size:clamp(2rem,5vw,3.2rem);font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:10px}
+    .hero-sub{font-size:.95rem;color:var(--txt2);margin-bottom:28px}
+    .lyrics-wrap{position:relative;max-width:680px;margin:0 auto}
+    #lyricsInput{width:100%;min-height:200px;padding:18px;background:var(--glass);border:1px solid var(--border);border-radius:var(--r-lg);color:var(--txt);font-family:var(--font-m);font-size:.88rem;line-height:1.75;resize:vertical;outline:none;transition:var(--t)}
+    #lyricsInput::placeholder{color:var(--txt-m)}
+    #lyricsInput:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow);background:var(--glass-h)}
+    .input-acts{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+
+    /* ── Editor container ──────────────────────────────────── */
+    #editorContainer{display:none;margin-top:8px}
+    #editorContainer.visible{display:block;animation:fadeUp .35s ease forwards}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+    /* Editor main toolbar */
+    .ed-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+    .ed-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .song-lbl{font-size:.78rem;color:var(--txt-m)}
+    .song-inp{background:transparent;border:none;border-bottom:1px dashed var(--border);color:var(--txt);font-family:var(--font-d);font-size:.95rem;font-weight:600;outline:none;padding:2px 4px;width:200px;transition:var(--t)}
+    .song-inp:focus{border-bottom-color:var(--accent)}
+    #saveInd{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:600;color:var(--green);opacity:0;transition:opacity .3s;pointer-events:none;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25)}
+    #saveInd.on{opacity:1}
+    .save-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1s ease forwards}
+    @keyframes pulse{0%{transform:scale(.5);opacity:0}30%{transform:scale(1.3);opacity:1}100%{transform:scale(1);opacity:1}}
+    .last-sv{font-size:.65rem;color:var(--txt-m);white-space:nowrap}
+
+    /* Paper sub-toolbar */
+    .paper-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:7px 12px;background:var(--glass);border:1px solid var(--border);border-radius:var(--r-lg)}
+
+    /* Font size display */
+    .fs-disp{font-size:.75rem;font-weight:700;color:var(--accent);min-width:34px;text-align:center;font-family:var(--font-m)}
+
+    /* Align buttons: special group */
+    .align-grp{display:flex;gap:2px}
+    .align-grp .btn{padding:4px 8px;font-size:.8rem;border-radius:var(--r-sm)}
+
+    /* ── Canvas wrapper + A4 ───────────────────────────────── */
+    .canvas-wrap{overflow-x:auto;width:100%}
+    #editorCanvas{
+      background:var(--p-bg);
+      border:1px solid var(--p-border);
+      border-radius:var(--r-lg);
+      padding:40px 48px;
+      box-shadow:0 4px 24px rgba(0,0,0,.25);
+      /* A4 portrait default: 794 × 1123 */
+      width:794px;
+      min-height:1123px;
+      margin:0 auto;
+      transition:background .3s,border-color .3s,color .3s;
+    }
+    #editorCanvas.landscape{width:1123px;min-height:794px}
+    body.light-mode #editorCanvas{box-shadow:0 4px 24px rgba(0,0,0,.1)}
+
+    /* Song title display inside canvas */
+    #songTitleDisplay{font-family:var(--font-d);font-size:1.4rem;font-weight:700;color:var(--p-title);margin-bottom:18px;padding-bottom:10px;border-bottom:1.5px solid var(--p-sep)}
+
+    /* ── Chord lines ───────────────────────────────────────── */
+    .chord-line{display:flex;flex-wrap:wrap;gap:0 10px;margin-bottom:6px;align-items:flex-end;justify-content:flex-start}
+    .chord-line.nowrap{flex-wrap:nowrap}
+    .chord-line.empty-line{height:12px;margin-bottom:4px}
+    /* Alignment */
+    .chord-line.al-center{justify-content:center}
+    .chord-line.al-right{justify-content:flex-end}
+    .chord-line.al-justify{justify-content:space-between}
+
+    /* Word block */
+    .word-block{display:flex;flex-direction:column;align-items:flex-start;position:relative;flex-shrink:0}
+    .ci-wrap{position:relative;min-height:22px}
+    .chord-input{font-family:var(--font-m);font-size:.8rem;font-weight:700;color:var(--p-chord);background:transparent;border:none;border-bottom:1.5px solid transparent;outline:none;padding:0 2px;min-width:30px;transition:var(--t);letter-spacing:.03em;caret-color:var(--accent)}
+    .chord-input::placeholder{color:#45475a;font-weight:400;font-size:.65rem}
+    .chord-input:focus{border-bottom-color:var(--accent);background:rgba(203,166,247,.08);border-radius:3px 3px 0 0}
+    .chord-input.has-chord{border-bottom-color:var(--p-chord-b)}
+    body.light-mode .chord-input::placeholder{color:#ccc}
+    body.light-mode .chord-input:focus{background:rgba(168,85,247,.06)}
+
+    .lyric-word{font-family:var(--font);font-weight:400;color:var(--p-lyric);line-height:1.2;padding:0 2px;white-space:nowrap;user-select:none;transition:font-size .15s}
+
+    /* ── Sticky Keyboard ───────────────────────────────────── */
+    .sticky-kbd { position: fixed; bottom: 0; left: 0; right: 0; background: #1a0533; border-top: 1px solid rgba(168,85,247,.5); z-index: 10000; padding: 10px; box-shadow: 0 -4px 20px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 8px; transform: translateY(100%); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); user-select: none; }
+    .sticky-kbd.show { transform: translateY(0); }
+    .kbd-row { display: flex; gap: 6px; justify-content: center; }
+    .kbd-btn { flex: 1; padding: 12px 6px; background: rgba(168,85,247,0.1); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; font-family: var(--font-m); font-size: 1.1rem; font-weight: 700; text-align: center; cursor: pointer; transition: all 0.1s; display: flex; align-items: center; justify-content: center;}
+    .kbd-btn:hover { background: rgba(168,85,247,0.25); }
+    .kbd-btn:active { background: #a855f7; color: #fff; transform: scale(0.96); }
+    .kbd-btn.action-btn { font-size: 0.85rem; font-weight: 600; background: rgba(255,255,255,0.05); color: #e2e8f0; border-color: rgba(255,255,255,0.1); }
+    .kbd-title { font-size: 0.7rem; color: var(--txt-m); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; margin-bottom: 2px; }
+    .kbd-scroll-container { overflow-x: auto; width: 100%; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .kbd-scroll-wrapper { display: flex; flex-direction: column; gap: 6px; width: max-content; margin: 0 auto; padding: 0 10px; }
+    .kbd-scroll-row { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-start; }
+    .kbd-scroll-row .kbd-btn { flex: 0 0 auto; width: 48px; padding: 10px 2px; font-size: 0.95rem; }
+    .lyric-word { cursor: pointer; }
+    .lyric-word:hover { color: var(--accent); }
+
+    /* ── Modals (shared base) ──────────────────────────────── */
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:8000;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+    .modal-overlay.on{display:flex;animation:fadeIn .2s ease}
+    .modal-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-xl);width:100%;margin:auto;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);animation:slideUp .3s cubic-bezier(.4,0,.2,1)}
+    .modal-hdr{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:var(--bg-card);border-bottom:1px solid var(--border)}
+    .modal-title{font-family:var(--font-d);font-size:1rem;font-weight:700;color:var(--txt)}
+    .modal-close{background:none;border:none;color:var(--txt-m);font-size:1.4rem;cursor:pointer;line-height:1;transition:var(--t)}
+    .modal-close:hover{color:var(--txt)}
+    .modal-body{padding:20px 22px}
+    .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:14px 22px;border-top:1px solid var(--border)}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    @keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+
+    /* ── Confirm modal ─────────────────────────────────────── */
+    #confirmModal{z-index:9500}
+    #confirmModal .modal-card{max-width:440px}
+    .confirm-msg{font-size:.9rem;color:var(--txt2);line-height:1.6;margin-bottom:4px;padding:0 22px 12px}
+
+    /* ── Library modal ─────────────────────────────────────── */
+    #libraryModal .modal-card{max-width:780px}
+    .song-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;max-height:500px;overflow-y:auto}
+    .song-card{background:var(--glass);border:1px solid var(--border);border-radius:var(--r-lg);padding:15px;cursor:pointer;transition:var(--t);position:relative;overflow:hidden}
+    .song-card:hover{background:var(--glass-h);border-color:var(--border-a);transform:translateY(-2px)}
+    .song-card.active-s{border-color:var(--accent);background:rgba(168,85,247,.08)}
+    .sc-title{font-family:var(--font-d);font-size:.92rem;font-weight:700;color:var(--txt);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sc-meta{font-size:.68rem;color:var(--txt-m);margin-bottom:8px}
+    .sc-stats{display:flex;gap:6px;margin-bottom:10px}
+    .sc-stat{font-size:.65rem;font-weight:600;background:rgba(168,85,247,.1);color:var(--accent);padding:2px 7px;border-radius:99px}
+    .sc-acts{display:flex;gap:5px}
+    .active-badge{position:absolute;top:9px;right:9px;background:var(--accent);color:#fff;font-size:.58rem;font-weight:700;padding:2px 6px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+    .lib-empty{text-align:center;padding:48px 20px;color:var(--txt-m);grid-column:1/-1}
+    .lib-empty-icon{font-size:3rem;margin-bottom:12px}
+    .lib-empty-txt{font-size:.88rem;line-height:1.6}
+
+    /* ── View modal ────────────────────────────────────────── */
+    #viewModal .modal-card{max-width:860px}
+    #viewSheet{background:var(--p-bg);padding:48px 56px;min-height:400px;font-family:var(--font)}
+    .view-song-title{font-family:'Space Grotesk',sans-serif;font-size:1.4rem;font-weight:700;color:var(--p-title);margin-bottom:18px;padding-bottom:10px;border-bottom:1.5px solid var(--p-sep)}
+    .view-line{display:flex;flex-wrap:wrap;gap:0 10px;margin-bottom:5px;align-items:flex-end}
+    .view-line.al-center{justify-content:center}
+    .view-line.al-right{justify-content:flex-end}
+    .view-line.al-justify{justify-content:space-between}
+    .view-empty{height:10px;margin-bottom:4px}
+    .view-block{display:flex;flex-direction:column;align-items:flex-start;flex-shrink:0}
+    .view-chord{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--p-chord);line-height:1.2;min-height:18px;padding:0 2px;white-space:pre}
+    .view-chord.empty{visibility:hidden}
+    .view-lyric{font-family:'Inter',sans-serif;font-weight:400;color:var(--p-lyric);line-height:1.2;padding:0 2px;white-space:nowrap}
+
+    /* ── Watermark ─────────────────────────────────────────── */
+    .view-watermark{margin-top:36px;padding-top:14px;border-top:1px solid var(--p-sep);text-align:center}
+    .wm-name{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--p-title);letter-spacing:.12em;text-transform:uppercase}
+    .wm-min{font-size:.72rem;font-weight:600;color:var(--p-chord-b);margin-top:2px;letter-spacing:.06em}
+    .wm-glory{font-size:.65rem;font-style:italic;color:var(--p-chord-b);margin-top:2px}
+
+    /* ── Paste modal ───────────────────────────────────────── */
+    #pasteModal{z-index:9000}
+    #pasteModal .modal-card{max-width:580px}
+    #modalLyricsInput{width:100%;min-height:180px;padding:14px;background:var(--glass);border:1px solid var(--border);border-radius:var(--r-md);color:var(--txt);font-family:var(--font-m);font-size:.86rem;line-height:1.75;resize:vertical;outline:none;transition:var(--t)}
+    #modalLyricsInput::placeholder{color:var(--txt-m)}
+    #modalLyricsInput:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+
+    /* ── Progress ──────────────────────────────────────────── */
+    #progressOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);z-index:99999;align-items:center;justify-content:center}
+    #progressOverlay.on{display:flex}
+    .prog-card{background:var(--bg-card);border:1px solid var(--border-a);border-radius:var(--r-xl);padding:28px 36px;text-align:center}
+    .prog-spin{width:42px;height:42px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .prog-txt{font-size:.86rem;color:var(--txt2)}
+
+    /* ── Toast ─────────────────────────────────────────────── */
+    #toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg2);border:1px solid var(--border-a);border-radius:var(--r-xl);padding:9px 20px;font-size:.82rem;font-weight:500;color:var(--txt);box-shadow:0 4px 20px rgba(0,0,0,.4);opacity:0;pointer-events:none;z-index:99999;transition:all .3s cubic-bezier(.4,0,.2,1)}
+    #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+    /* ── Scrollbar ─────────────────────────────────────────── */
+    ::-webkit-scrollbar{width:5px;height:5px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:var(--border-a);border-radius:3px}
+
+    /* ── Responsive ────────────────────────────────────────── */
+    @media(max-width:768px){
+      #app{padding:0 12px 250px}
+      header{padding:0 12px}
+      .logo-wm{display:none}
+      .ctrl-lbl{display:none}
+      #editorCanvas{width:100% !important;max-width:100%;min-height:unset !important;padding:22px 18px}
+      #viewSheet{padding:28px 22px}
+    }
+    @media(max-width:480px){
+      .hdr-ctrls{gap:4px}
+      .btn{padding:6px 8px;font-size:0.75rem}
+      .ed-meta{width:100%;justify-content:flex-start;gap:6px}
+      .song-lbl{display:none}
+      .song-inp{flex:1;max-width:none;font-size:0.95rem}
+      .header-inner{padding:6px 0}
+      .drop-left{right:0;left:auto;max-width:calc(100vw - 20px)}
+      .ed-toolbar{gap:10px}
+      .ed-toolbar > div:last-child{width:100%;justify-content:space-between}
+      .ed-toolbar > div:last-child > .btn, .ed-toolbar > div:last-child > details{flex:1;text-align:center}
+      .ed-toolbar > div:last-child > details > summary{width:100%;justify-content:center}
+      .modal-card{margin:10px;max-width:calc(100vw - 20px)!important;width:auto}
+    }
+
+    /* ── Utility ───────────────────────────────────────────── */
+    .hidden{display:none!important}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     HEADER
+════════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <a class="logo" href="#" title="iStrum">
+      <div class="logo-icon"><img src="icons/icon.svg" alt="iStrum" width="26" height="26"/></div>
+      <div class="logo-wm"><span class="i">i</span><span class="s">Strum</span></div>
+    </a>
+
+    <div class="hdr-ctrls">
+      <button class="btn btn-primary" id="pasteLyricsBtn">🎵 Lyrics</button>
+      <div class="divider"></div>
+      <button class="btn btn-lib" id="libraryBtn">📚 Library</button>
+      <div class="divider"></div>
+      
+      <!-- Combined Menu Dropdown -->
+      <details class="dropdown">
+        <summary class="btn btn-ghost drop-btn" title="Menu">☰ Menu</summary>
+        <div class="drop-content px-pnl" style="min-width: 220px; right: 0;">
+          <button class="btn btn-view" id="viewModeBtn" style="justify-content:center;">👁 Clean View</button>
+          
+          <div class="divider" style="width:100%; height:1px; margin:4px 0;"></div>
+          <span class="ctrl-lbl" style="text-align:center;">Export</span>
+          <button class="btn btn-exp" id="exportPng">🖼 Export PNG</button>
+          <button class="btn btn-exp" id="exportPdf">📄 Export PDF</button>
+          <button class="btn btn-exp" id="exportDocx">📝 Export DOCX</button>
+          
+          <div class="divider" style="width:100%; height:1px; margin:4px 0;"></div>
+          <span class="ctrl-lbl" style="text-align:center;">Settings</span>
+          <div class="ctrl-grp" style="background:transparent; padding:0; border:none; justify-content:space-between;">
+            <span class="ctrl-lbl">Wrap</span>
+            <button class="btn btn-ghost active" id="wrapToggle">↩ On</button>
+          </div>
+          <div class="ctrl-grp" style="background:transparent; padding:0; border:none; justify-content:space-between;">
+            <span class="ctrl-lbl">Notation</span>
+            <button class="btn btn-ghost" id="flatsToggle">♯ Sharps</button>
+          </div>
+          <div class="ctrl-grp" style="background:transparent; padding:0; border:none; justify-content:space-between;">
+            <span class="ctrl-lbl">Key</span>
+            <div style="display:flex; align-items:center;">
+              <button class="btn btn-tr" id="transposeDown">−</button>
+              <span class="tr-disp" id="transposeDisplay" style="width:34px;">±0</span>
+              <button class="btn btn-tr" id="transposeUp">+</button>
+              <button class="btn btn-ghost" id="transposeReset" style="padding:4px;font-size:.7rem;margin-left:4px;">↺</button>
+            </div>
+          </div>
+          <button class="btn btn-ghost" id="themeToggle" style="justify-content:center;"><span id="themeIcon">☀️</span> Toggle Theme</button>
+          <button class="btn btn-ghost" id="editFooterBtn" style="justify-content:center;margin-top:4px;">🏷 Customize Footer</button>
+          <button class="btn btn-danger" id="appClearCacheBtn" style="justify-content:center;margin-top:4px;">🗑 Clear App Cache</button>
+        </div>
+      </details>
+      
+      <button class="btn btn-success" id="installBtn" style="display:none;">⚡ Install</button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════
+     MAIN
+════════════════════════════════════ -->
+<div id="app">
+
+  <!-- Hero -->
+  <section class="hero" id="heroSection">
+    <h1 class="hero-title">iStrum</h1>
+    <p class="hero-sub">Paste your lyrics and place guitar chords above every word.</p>
+    <div class="lyrics-wrap">
+      <label class="sr-only" for="lyricsInput">Enter lyrics</label>
+      <textarea id="lyricsInput"
+        placeholder="Amazing grace how sweet the sound&#10;That saved a wretch like me&#10;I once was lost but now I'm found&#10;Was blind but now I see"
+        spellcheck="false"></textarea>
+      <div class="input-acts">
+        <button class="btn btn-primary" id="generateBtn">Generate Editor ✨</button>
+        <button class="btn btn-ghost" id="clearBtn">Clear</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Editor -->
+  <div id="editorContainer">
+
+    <!-- Top toolbar -->
+    <div class="ed-toolbar">
+      <div class="ed-meta">
+        <label class="song-lbl" for="songTitleInput">Song:</label>
+        <input type="text" id="songTitleInput" class="song-inp" placeholder="Untitled Song" maxlength="80"/>
+        <div id="saveInd"><span class="save-dot"></span> Saved</div>
+        <span class="last-sv" id="lastSvLabel"></span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-amber" id="saveToLibraryBtn" title="Save to library">💾 Save</button>
+        
+        <details class="dropdown">
+          <summary class="btn btn-primary drop-btn" title="Format Options" style="background:var(--glass);color:var(--txt);border:1px solid var(--border);">🎨 Format ▾</summary>
+          <div class="drop-content drop-left" style="min-width: 280px; padding: 12px; gap: 10px;">
+            <!-- Lyrics Font -->
+            <div class="ctrl-grp" style="background:transparent; border:none; padding:0; justify-content:space-between;">
+              <span class="ctrl-lbl">Lyrics Font</span>
+              <div style="display:flex;align-items:center;background:var(--glass);border-radius:var(--r-xl);padding:2px;border:1px solid var(--border);">
+                <button class="btn btn-ghost" id="fontDec" style="padding:3px 8px;font-size:0.75rem;">A−</button>
+                <span class="fs-disp" id="fsDisp" style="width:36px;text-align:center;">14px</span>
+                <button class="btn btn-ghost" id="fontInc" style="padding:3px 8px;font-size:0.75rem;">A+</button>
+              </div>
+            </div>
+            <!-- Chords Font & Color -->
+            <div class="ctrl-grp" style="background:transparent; border:none; padding:0; justify-content:space-between;">
+              <span class="ctrl-lbl">Chords Font</span>
+              <div style="display:flex;align-items:center;background:var(--glass);border-radius:var(--r-xl);padding:2px;border:1px solid var(--border);">
+                <button class="btn btn-ghost" id="cfontDec" style="padding:3px 8px;font-size:0.75rem;">A−</button>
+                <span class="fs-disp" id="cfsDisp" style="width:36px;text-align:center;">12px</span>
+                <button class="btn btn-ghost" id="cfontInc" style="padding:3px 8px;font-size:0.75rem;">A+</button>
+                <div class="divider" style="height:14px; margin:0 4px;"></div>
+                <input type="color" id="chordColorPicker" title="Color" value="#1a1a1a" style="cursor:pointer; width:22px; height:22px; padding:0; border:1px solid rgba(168,85,247,0.5); border-radius:50%; background:transparent;" />
+                <button class="btn btn-ghost" id="resetColorBtn" style="padding:2px 4px;font-size:0.6rem;margin:0 2px;">↺</button>
+              </div>
+            </div>
+            <!-- Alignment -->
+            <div class="ctrl-grp" style="background:transparent; border:none; padding:0; justify-content:space-between;">
+              <span class="ctrl-lbl">Alignment</span>
+              <div class="align-grp" style="background:var(--glass);border-radius:var(--r-xl);padding:2px;border:1px solid var(--border);">
+                <button class="btn btn-ghost active" id="alLeft">≡←</button>
+                <button class="btn btn-ghost" id="alCenter">≡</button>
+                <button class="btn btn-ghost" id="alRight">→≡</button>
+                <button class="btn btn-ghost" id="alJust">⇔</button>
+              </div>
+            </div>
+            <!-- Page Props -->
+            <div class="ctrl-grp" style="background:transparent; border:none; padding:0; justify-content:space-between;">
+              <span class="ctrl-lbl">Page</span>
+              <div style="display:flex; gap:2px; background:var(--glass);border-radius:var(--r-xl);padding:2px;border:1px solid var(--border);">
+                <button class="btn btn-ghost active" id="portraitBtn">↕ Port</button>
+                <button class="btn btn-ghost" id="landscapeBtn">↔ Land</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="dropdown">
+          <summary class="btn btn-ghost drop-btn" title="Song Actions">🛠 Actions ▾</summary>
+          <div class="drop-content drop-left">
+            <button class="btn btn-ghost" id="editLyricsBtn">✏️ Edit Lyrics</button>
+            <button class="btn btn-ghost" id="newSongBtn">🆕 New Song</button>
+            <button class="btn btn-danger" style="background:rgba(239,68,68,0.12)" id="clearAllBtn">🗑 Clear Chords</button>
+            <button class="btn btn-danger" id="deleteSongBtn">🗑 Delete Song</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div class="canvas-wrap">
+      <div id="editorCanvas">
+        <div id="songTitleDisplay" style="display:none;"></div>
+        <div id="linesContainer"></div>
+      </div>
+    </div>
+
+  </div><!-- /editorContainer -->
+</div><!-- /app -->
+
+
+<!-- ══════════════════════════════════
+     CONFIRM MODAL (replaces alert/confirm)
+════════════════════════════════════ -->
+<div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:440px;">
+    <div class="modal-hdr">
+      <span class="modal-title" id="confirmTitle">Confirm</span>
+    </div>
+    <p class="confirm-msg" id="confirmMsg"></p>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="confirmCancelBtn">Cancel</button>
+      <button class="btn btn-danger" id="confirmOkBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     FOOTER MODAL
+════════════════════════════════════ -->
+<div id="footerModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:440px;">
+    <div class="modal-hdr">
+      <span class="modal-title">🏷 Customize Footer</span>
+      <button class="modal-close" id="footerCloseBtn">×</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+      <div>
+        <label style="display:block;margin-bottom:4px;font-size:.85rem;color:var(--txt-m);">Main Name</label>
+        <input type="text" id="wmNameInp" class="song-inp" style="width:100%;max-width:100%;font-size:1rem;" maxlength="50" placeholder="siirmoshii">
+      </div>
+      <div>
+        <label style="display:block;margin-bottom:4px;font-size:.85rem;color:var(--txt-m);">Sub Title</label>
+        <input type="text" id="wmMinInp" class="song-inp" style="width:100%;max-width:100%;font-size:1rem;" maxlength="50" placeholder="Music Ministry">
+      </div>
+      <div>
+        <label style="display:block;margin-bottom:4px;font-size:.85rem;color:var(--txt-m);">Tagline</label>
+        <input type="text" id="wmGloryInp" class="song-inp" style="width:100%;max-width:100%;font-size:1rem;" maxlength="80" placeholder="All Glory Belongs To God">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="footerCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="footerSaveBtn">Save Footer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     LIBRARY MODAL
+════════════════════════════════════ -->
+<div id="libraryModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:780px;">
+    <div class="modal-hdr">
+      <span class="modal-title">📚 My Songs Library</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-ghost" id="openSyncBtn" style="color:#60a5fa;border-color:rgba(59,130,246,.3);">☁️ Sync</button>
+        <button class="btn btn-primary" id="libNewBtn">🆕 New Song</button>
+        <button class="modal-close" id="libraryClose">×</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="song-grid" id="songGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     VIEW MODAL
+════════════════════════════════════ -->
+<div id="viewModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:880px;">
+    <div class="modal-hdr">
+      <span class="modal-title">👁 Preview — Clean View</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-exp" id="vExpPng">🖼 PNG</button>
+        <button class="btn btn-exp" id="vExpPdf">📄 PDF</button>
+        <button class="btn btn-exp" id="vExpDocx">📝 DOCX</button>
+        <button class="modal-close" id="viewClose">×</button>
+      </div>
+    </div>
+    <div id="viewSheet"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     PASTE / EDIT LYRICS MODAL
+════════════════════════════════════ -->
+<div id="pasteModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:580px;">
+    <div class="modal-hdr">
+      <span class="modal-title">🎵 Paste / Edit Lyrics</span>
+      <button class="modal-close" id="pasteClose">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="sr-only" for="modalLyricsInput">Lyrics</label>
+      <textarea id="modalLyricsInput" placeholder="Paste your lyrics here…" spellcheck="false"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="modalCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="modalApplyBtn">Apply Lyrics ✨</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     SYNC MODAL
+════════════════════════════════════ -->
+<div id="syncModal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card" style="max-width:480px;">
+    <div class="modal-hdr">
+      <span class="modal-title">☁️ Cloud Sync (JSONBin)</span>
+      <button class="modal-close" id="syncClose">×</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <p style="font-size:0.85rem;color:var(--txt2);line-height:1.5;">
+        Sync your library across devices using JSONBin.io. Get your free <strong>Master Key</strong> at jsonbin.io.
+      </p>
+      <div>
+        <label style="display:block;margin-bottom:4px;font-size:.85rem;color:var(--txt-m);">Master Key (Required)</label>
+        <input type="password" id="syncKeyInp" class="song-inp" style="width:100%;max-width:100%;font-size:1rem;" placeholder="X-Master-Key">
+      </div>
+      <div>
+        <label style="display:block;margin-bottom:4px;font-size:.85rem;color:var(--txt-m);">Bin ID (Leave blank to create a new one)</label>
+        <input type="text" id="syncBinInp" class="song-inp" style="width:100%;max-width:100%;font-size:1rem;" placeholder="e.g. 64a...">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-view" id="syncPullBtn">⬇️ Pull from Cloud</button>
+      <button class="btn btn-primary" id="syncPushBtn">⬆️ Push to Cloud</button>
+    </div>
+  </div>
+</div>
+
+<!-- Progress -->
+<div id="progressOverlay" role="status">
+  <div class="prog-card">
+    <div class="prog-spin"></div>
+    <p class="prog-txt" id="progTxt">Processing…</p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" role="alert"></div>
+
+<!-- Sticky Chord Keyboard -->
+<div id="stickyKbd" class="sticky-kbd">
+  <div id="kbdRootsView">
+    <div class="kbd-title">Select Chord</div>
+    <div class="kbd-row" style="margin-bottom:6px; max-width:650px; margin: 0 auto 6px auto; width:100%;">
+      <div class="kbd-btn action-btn" id="kbdTypeBtn">⌨️ Type</div>
+      <div class="kbd-btn action-btn" id="kbdSpaceBtn">␣ Space</div>
+      <div class="kbd-btn action-btn" id="kbdDelBtn">⌫ Del</div>
+      <div class="kbd-btn action-btn" id="kbdDoneBtn">✅ Done</div>
+    </div>
+    <div class="kbd-scroll-container">
+      <div class="kbd-scroll-wrapper">
+        <div class="kbd-scroll-row" id="kbdMajorsRow"></div>
+        <div class="kbd-scroll-row" id="kbdMinorsRow"></div>
+        <div class="kbd-scroll-row" id="kbd7thsRow"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════
+   CONSTANTS
+══════════════════════════════════════════════════════════ */
+const CHROMATIC_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const CHROMATIC_FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const CHROMATIC = CHROMATIC_SHARP;
+const SUFFIXES   = ['','m','7','m7','maj7','sus4','dim','aug'];
+const SAVE_KEY   = 'istrum_current';
+const LIB_KEY    = 'istrum_library';
+const LEGACY     = ['chordflow_data','chordflow_data_v3','chordflow_data_v2'];
+const FS_MIN = 10, FS_MAX = 28, FS_DEF = 14;
+
+/* ══════════════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════════════ */
+const state = {
+  lines:         [],
+  songTitle:     '',
+  wrapLines:     true,
+  useFlats:      false,
+  transposeSteps:0,
+  isDarkMode:    true,
+  activeSongId:  null,
+  fontSize:      FS_DEF,
+  chordFontSize: Math.round(FS_DEF * 0.82),
+  chordColor:    '',
+  orientation:   'portrait',  // 'portrait' | 'landscape'
+  alignment:     'left',      // 'left' | 'center' | 'right' | 'justify'
+  wmName:        'siirmoshii',
+  wmMin:         'Music Ministry',
+  wmGlory:       'All Glory Belongs To God',
+};
+
+/* ══════════════════════════════════════════════════════════
+   UTILITIES
+══════════════════════════════════════════════════════════ */
+function toast(msg, dur = 2600) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), dur);
+}
+
+function progress(show, text = 'Processing…') {
+  document.getElementById('progTxt').textContent = text;
+  document.getElementById('progressOverlay').classList.toggle('on', show);
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function timeAgo(ts) {
+  if (!ts) return '';
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 5)    return 'just now';
+  if (s < 60)   return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s/60)}m ago`;
+  if (s < 86400)return `${Math.floor(s/3600)}h ago`;
+  return `${Math.floor(s/86400)}d ago`;
+}
+
+function escHtml(str) {
+  return String(str).replace(/[&<>"']/g,
+    m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function isMobileTouch() {
+  return !window.matchMedia('(pointer: fine)').matches || window.innerWidth < 768;
+}
+
+/* ══════════════════════════════════════════════════════════
+   CUSTOM CONFIRM MODAL  (replaces native confirm/alert)
+══════════════════════════════════════════════════════════ */
+let _confirmOk = null, _confirmCancel = null;
+
+function showConfirm({ title = 'Confirm', msg, okLabel = 'Confirm', cancelLabel = 'Cancel', danger = true, onOk, onCancel } = {}) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  const okBtn = document.getElementById('confirmOkBtn');
+  okBtn.textContent = okLabel;
+  okBtn.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+  document.getElementById('confirmCancelBtn').textContent = cancelLabel;
+  _confirmOk     = onOk     || null;
+  _confirmCancel = onCancel || null;
+  document.getElementById('confirmModal').classList.add('on');
+}
+
+document.getElementById('confirmOkBtn').addEventListener('click', () => {
+  document.getElementById('confirmModal').classList.remove('on');
+  _confirmOk && _confirmOk();
+});
+document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+  document.getElementById('confirmModal').classList.remove('on');
+  _confirmCancel && _confirmCancel();
+});
+
+/* ══════════════════════════════════════════════════════════
+   LYRICS PARSING
+══════════════════════════════════════════════════════════ */
+function parseLyrics(raw) {
+  return raw.split('\n').map(line => {
+    const t = line.trimEnd();
+    if (!t.trim()) return { words: [], isEmpty: true };
+    return { words: t.split(/\s+/).filter(Boolean).map(w => ({ text: w, chord: '' })), isEmpty: false };
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   CHORD FUNCTIONS
+══════════════════════════════════════════════════════════ */
+function getSuggestions(input) {
+  if (!input?.trim()) return [];
+  const up = input.trim().toUpperCase();
+  let root = null;
+  const two = up.slice(0,2), one = up.slice(0,1);
+  if (CHROMATIC.includes(two)) root = two;
+  else if (CHROMATIC.includes(one)) root = one;
+  else return [];
+  const typed = (root + up.slice(root.length)).toUpperCase();
+  return SUFFIXES.map(s => root + s).filter(c => c.toUpperCase().startsWith(typed));
+}
+
+function transposeChord(chord, steps) {
+  if (!chord?.trim()) return chord;
+  const c = chord.trim();
+  let root = '', idx = -1;
+  const allRoots = [...CHROMATIC_SHARP, ...CHROMATIC_FLAT].sort((a,b) => b.length - a.length);
+  for (const r of allRoots) {
+    if (c.toUpperCase().startsWith(r.toUpperCase())) { root = r; break; }
+  }
+  if (!root) return chord;
+  idx = CHROMATIC_SHARP.findIndex(r => r.toUpperCase() === root.toUpperCase());
+  if (idx === -1) idx = CHROMATIC_FLAT.findIndex(r => r.toUpperCase() === root.toUpperCase());
+  const targetArr = state.useFlats ? CHROMATIC_FLAT : CHROMATIC_SHARP;
+  return targetArr[((idx + steps) % 12 + 12) % 12] + c.slice(root.length);
+}
+
+/* ══════════════════════════════════════════════════════════
+   RENDER EDITOR
+══════════════════════════════════════════════════════════ */
+function updateChordWidth(inp, textLength, chordLength) {
+  const fs = state.fontSize;
+  const cfs = state.chordFontSize || Math.round(fs * 0.82);
+  const lW = textLength * (7.5 * (fs / 14));
+  const cW = chordLength * (7.5 * (cfs / 12));
+  inp.style.width = Math.max(30, Math.max(lW, cW) + 6) + 'px';
+}
+
+function renderEditor() {
+  const ct = document.getElementById('linesContainer');
+  ct.innerHTML = '';
+
+  state.lines.forEach((line, li) => {
+    const row = document.createElement('div');
+    if (line.isEmpty || !line.words.length) {
+      row.className = 'chord-line empty-line'; ct.appendChild(row); return;
+    }
+    row.className = `chord-line${state.wrapLines ? '' : ' nowrap'} al-${state.alignment}`;
+    row.dataset.li = li;
+    line.words.forEach((wd, wi) => row.appendChild(makeWordBlock(wd, li, wi)));
+    ct.appendChild(row);
+  });
+
+  // Song title in canvas
+  const td = document.getElementById('songTitleDisplay');
+  const tv = document.getElementById('songTitleInput').value || state.songTitle;
+  td.textContent = tv; td.style.display = tv ? 'block' : 'none';
+  td.style.color = 'var(--p-title)';
+
+  // Apply font size
+  applyFontSize(false);
+}
+
+function makeWordBlock(wd, li, wi) {
+  const block = document.createElement('div');
+  block.className = 'word-block';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ci-wrap';
+
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.spellcheck = false; inp.autocomplete = 'off';
+  inp.className = 'chord-input' + (wd.chord ? ' has-chord' : '');
+  inp.value = wd.chord || '';
+  updateChordWidth(inp, wd.text.length, (wd.chord||'').length);
+  inp.dataset.li = li; inp.dataset.wi = wi;
+  inp.setAttribute('aria-label', `Chord above "${wd.text}"`);
+  inp.readOnly = isMobileTouch();
+
+  inp.addEventListener('input',   onCInput);
+  inp.addEventListener('focus',   onCFocus);
+  inp.addEventListener('blur',    onCBlur);
+  inp.addEventListener('keydown', onCKey);
+
+  wrap.appendChild(inp);
+  block.appendChild(wrap);
+
+  const lbl = document.createElement('span');
+  lbl.className = 'lyric-word';
+  lbl.textContent = wd.text;
+  lbl.style.fontSize = state.fontSize + 'px';
+  lbl.addEventListener('click', () => inp.focus());
+  block.appendChild(lbl);
+
+  return block;
+}
+
+/* ══════════════════════════════════════════════════════════
+   CHORD INPUT EVENTS
+══════════════════════════════════════════════════════════ */
+function onCInput(e) {
+  const inp = e.target, li = +inp.dataset.li, wi = +inp.dataset.wi;
+  state.lines[li].words[wi].chord = inp.value;
+  inp.classList.toggle('has-chord', inp.value.trim().length > 0);
+  
+  const wLen = state.lines[li].words[wi].text.length;
+  const cLen = inp.value.length;
+  updateChordWidth(inp, wLen, cLen);
+  
+  autoSave();
+}
+function onCFocus(e) { 
+  if (isMobileTouch()) {
+    showKeyboard(e.target);
+  } else {
+    activeInp = e.target;
+  }
+}
+function onCBlur(e) { 
+  if (isMobileTouch()) e.target.readOnly = true; 
+}
+
+function onCKey(e) {
+  const inp = e.target, li = +inp.dataset.li, wi = +inp.dataset.wi;
+  if (e.key === 'Escape') { hideKeyboard(); return; }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); focusNext(li, wi, 1); }
+  if (e.key === 'Tab' && e.shiftKey)  { e.preventDefault(); focusNext(li, wi, -1); }
+  if (e.key === 'Enter') { e.preventDefault(); focusNext(li, wi, 1); }
+  if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length) { e.preventDefault(); focusNext(li, wi, 1); }
+  if (e.key === 'ArrowLeft' && inp.selectionStart === 0) { e.preventDefault(); focusNext(li, wi, -1); }
+  if (e.key === 'Backspace' && inp.value === '') { e.preventDefault(); focusNext(li, wi, -1); }
+}
+
+function focusNext(li, wi, d) {
+  const all = [...document.querySelectorAll('.chord-input')];
+  const cur = document.querySelector(`.chord-input[data-li="${li}"][data-wi="${wi}"]`);
+  const nx  = all[all.indexOf(cur) + d];
+  if (nx) { nx.focus(); nx.select(); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   STICKY KEYBOARD
+══════════════════════════════════════════════════════════ */
+let activeInp = null;
+
+function bindKbdBtn(el, callback) {
+  let touchMoved = false;
+  el.addEventListener('touchstart', () => touchMoved = false, {passive: true});
+  el.addEventListener('touchmove', () => touchMoved = true, {passive: true});
+  el.addEventListener('touchend', (e) => {
+    if (!touchMoved) {
+      if (e.cancelable) e.preventDefault();
+      callback(e);
+    }
+  });
+  el.addEventListener('click', (e) => {
+    callback(e);
+  });
+}
+
+function renderKeyboardRoots() {
+  const majR = document.getElementById('kbdMajorsRow');
+  const minR = document.getElementById('kbdMinorsRow');
+  const domR = document.getElementById('kbd7thsRow');
+  if(!majR || !minR || !domR) return;
+  majR.innerHTML = ''; minR.innerHTML = ''; domR.innerHTML = '';
+  const arr = state.useFlats ? CHROMATIC_FLAT : CHROMATIC_SHARP;
+  arr.forEach(root => {
+    const b = document.createElement('div'); b.className = 'kbd-btn'; b.textContent = root;
+    bindKbdBtn(b, () => applyKbdChord(root)); majR.appendChild(b);
+  });
+  arr.forEach(root => {
+    const minRoot = root + 'm';
+    const b = document.createElement('div'); b.className = 'kbd-btn'; b.textContent = minRoot;
+    bindKbdBtn(b, () => applyKbdChord(minRoot)); minR.appendChild(b);
+  });
+  arr.forEach(root => {
+    const domRoot = root + '7';
+    const b = document.createElement('div'); b.className = 'kbd-btn'; b.textContent = domRoot;
+    bindKbdBtn(b, () => applyKbdChord(domRoot)); domR.appendChild(b);
+  });
+}
+
+function initStickyKeyboard() {
+  const kbd = document.getElementById('stickyKbd');
+  kbd.addEventListener('mousedown', e => e.preventDefault());
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!activeInp) return;
+    if (e.target.closest('#stickyKbd') || e.target.closest('.ci-wrap') || e.target.closest('.lyric-word')) return;
+    hideKeyboard();
+  });
+
+  renderKeyboardRoots();
+
+  bindKbdBtn(document.getElementById('kbdTypeBtn'), () => {
+    if(!activeInp) return;
+    const inp = activeInp;
+    hideKeyboard();
+    inp.readOnly = false;
+    inp.focus();
+  });
+  bindKbdBtn(document.getElementById('kbdSpaceBtn'), () => {
+    if(!activeInp) return;
+    activeInp.value += ' ';
+    activeInp.dispatchEvent(new Event('input'));
+    activeInp.focus();
+  });
+  bindKbdBtn(document.getElementById('kbdDelBtn'), () => {
+    if(!activeInp) return;
+    activeInp.value = activeInp.value.slice(0, -1);
+    activeInp.dispatchEvent(new Event('input'));
+    activeInp.focus();
+  });
+  bindKbdBtn(document.getElementById('kbdDoneBtn'), hideKeyboard);
+}
+
+function showKeyboard(inp) {
+  activeInp = inp;
+  document.getElementById('stickyKbd').classList.add('show');
+}
+
+function hideKeyboard() {
+  document.getElementById('stickyKbd').classList.remove('show');
+  if (activeInp) {
+    if (isMobileTouch()) activeInp.readOnly = true;
+    activeInp = null;
+  }
+}
+
+function applyKbdChord(chord) {
+  if (!activeInp) return;
+  const parts = activeInp.value.split(/(\s+)/);
+  if (parts.length > 0 && parts[parts.length - 1].trim()) {
+    parts[parts.length - 1] = chord;
+  } else {
+    parts.push(chord);
+  }
+  activeInp.value = parts.join('');
+  activeInp.classList.add('has-chord');
+  
+  const li = +activeInp.dataset.li, wi = +activeInp.dataset.wi;
+  state.lines[li].words[wi].chord = activeInp.value;
+  
+  const wLen = state.lines[li].words[wi].text.length;
+  const cLen = activeInp.value.length;
+  updateChordWidth(activeInp, wLen, cLen);
+  
+  autoSave();
+  activeInp.focus();
+}
+
+/* ══════════════════════════════════════════════════════════
+   TRANSPOSE
+══════════════════════════════════════════════════════════ */
+function applyTransposeDelta(d) {
+  document.querySelectorAll('.chord-input').forEach(inp => {
+    const li = +inp.dataset.li, wi = +inp.dataset.wi;
+    if (inp.value) {
+      const parts = inp.value.split(/(\s+)/);
+      const t = parts.map(p => p.trim() ? transposeChord(p, d) : p).join('');
+      inp.value = t; state.lines[li].words[wi].chord = t;
+      inp.classList.toggle('has-chord', t.trim().length > 0);
+      
+      const wLen = state.lines[li].words[wi].text.length;
+      const cLen = t.length;
+      updateChordWidth(inp, wLen, cLen);
+    }
+  });
+}
+
+function setTrDisp(n) {
+  document.getElementById('transposeDisplay').textContent = n > 0 ? `+${n}` : n === 0 ? '±0' : `${n}`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   PAPER CONTROLS
+══════════════════════════════════════════════════════════ */
+function applyFontSize(rerender = true) {
+  const fs = state.fontSize;
+  const chordFs = state.chordFontSize || Math.round(fs * 0.82);
+  
+  document.getElementById('fsDisp').textContent = fs + 'px';
+  document.getElementById('cfsDisp').textContent = chordFs + 'px';
+
+  // Update all lyric words and chord inputs live
+  document.querySelectorAll('.lyric-word').forEach(el => el.style.fontSize = fs + 'px');
+  document.querySelectorAll('.chord-input').forEach(inp => {
+    inp.style.fontSize = chordFs + 'px';
+    inp.style.color = state.chordColor || '';
+    // Recalc width based on new font size
+    const wi = +inp.dataset.wi, li = +inp.dataset.li;
+    if (state.lines[li]) {
+      const wd = state.lines[li].words[wi];
+      const wLen = wd ? wd.text.length : 0;
+      const cLen = inp.value.length;
+      if (wd) updateChordWidth(inp, wLen, cLen);
+    }
+  });
+  if (rerender) { renderEditor(); }
+}
+
+function applyAlignment(a) {
+  state.alignment = a;
+  ['left','center','right','justify'].forEach(k => {
+    document.getElementById('al' + k.charAt(0).toUpperCase() + k.slice(1))?.classList.remove('active');
+  });
+  const map = { left:'alLeft', center:'alCenter', right:'alRight', justify:'alJust' };
+  document.getElementById(map[a])?.classList.add('active');
+  document.querySelectorAll('.chord-line:not(.empty-line)').forEach(row => {
+    row.classList.remove('al-left','al-center','al-right','al-justify');
+    row.classList.add('al-' + a);
+  });
+}
+
+function applyOrientation(o) {
+  state.orientation = o;
+  const canvas = document.getElementById('editorCanvas');
+  canvas.classList.toggle('landscape', o === 'landscape');
+  document.getElementById('portraitBtn').classList.toggle('active', o === 'portrait');
+  document.getElementById('landscapeBtn').classList.toggle('active', o === 'landscape');
+}
+
+/* ══════════════════════════════════════════════════════════
+   AUTO-SAVE
+══════════════════════════════════════════════════════════ */
+let _sv = null;
+
+function autoSave() {
+  try {
+    const payload = {
+      lines:         state.lines,
+      songTitle:     document.getElementById('songTitleInput').value,
+      wrapLines:     state.wrapLines,
+      useFlats:      state.useFlats,
+      transposeSteps:state.transposeSteps,
+      isDarkMode:    state.isDarkMode,
+      activeSongId:  state.activeSongId,
+      fontSize:      state.fontSize,
+      chordFontSize: state.chordFontSize,
+      chordColor:    state.chordColor,
+      orientation:   state.orientation,
+      alignment:     state.alignment,
+      wmName:        state.wmName,
+      wmMin:         state.wmMin,
+      wmGlory:       state.wmGlory,
+      savedAt:       Date.now(),
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    flashSaveInd();
+  } catch(e) { console.warn('Auto-save failed:', e); }
+}
+
+function flashSaveInd() {
+  const el = document.getElementById('saveInd');
+  if (!el) return;
+  const dot = el.querySelector('.save-dot');
+  if (dot) dot.replaceWith(dot.cloneNode(true));
+  el.classList.add('on');
+  clearTimeout(_sv);
+  _sv = setTimeout(() => el.classList.remove('on'), 1800);
+}
+
+function loadAutoSave() {
+  try {
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      for (const k of LEGACY) {
+        const old = localStorage.getItem(k);
+        if (old) { raw = old; localStorage.setItem(SAVE_KEY, old); localStorage.removeItem(k); break; }
+      }
+    }
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d.lines?.length) return null;
+    state.lines          = d.lines;
+    state.songTitle      = d.songTitle      || '';
+    state.wrapLines      = d.wrapLines      !== undefined ? d.wrapLines      : true;
+    state.useFlats       = d.useFlats       !== undefined ? d.useFlats       : false;
+    document.getElementById('flatsToggle').textContent = state.useFlats ? '♭ Flats' : '♯ Sharps';
+    state.transposeSteps = d.transposeSteps || 0;
+    state.isDarkMode     = d.isDarkMode     !== undefined ? d.isDarkMode     : true;
+    state.activeSongId   = d.activeSongId   || null;
+    state.fontSize       = d.fontSize       || FS_DEF;
+    state.chordFontSize  = d.chordFontSize  || Math.round(state.fontSize * 0.82);
+    state.chordColor     = d.chordColor     || '';
+    state.orientation    = d.orientation    || 'portrait';
+    state.alignment      = d.alignment      || 'left';
+    state.wmName         = d.wmName         !== undefined ? d.wmName : 'siirmoshii';
+    state.wmMin          = d.wmMin          !== undefined ? d.wmMin : 'Music Ministry';
+    state.wmGlory        = d.wmGlory        !== undefined ? d.wmGlory : 'All Glory Belongs To God';
+    return d;
+  } catch(e) { return null; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   LIBRARY
+══════════════════════════════════════════════════════════ */
+function getLib()        { try { return JSON.parse(localStorage.getItem(LIB_KEY)) || []; } catch { return []; } }
+function saveLib(songs)  { try { localStorage.setItem(LIB_KEY, JSON.stringify(songs)); } catch(e) { console.warn(e); } }
+
+function saveSongToLib() {
+  const title = document.getElementById('songTitleInput').value.trim() || 'Untitled Song';
+  const songs = getLib();
+  const entry = {
+    id:             state.activeSongId || uid(),
+    title,
+    lines:          JSON.parse(JSON.stringify(state.lines)),
+    wrapLines:      state.wrapLines,
+    transposeSteps: state.transposeSteps,
+    fontSize:       state.fontSize,
+    chordFontSize:  state.chordFontSize,
+    chordColor:     state.chordColor,
+    alignment:      state.alignment,
+    orientation:    state.orientation,
+    createdAt:      Date.now(),
+    updatedAt:      Date.now(),
+  };
+  const idx = songs.findIndex(s => s.id === entry.id);
+  if (idx >= 0) {
+    entry.createdAt = songs[idx].createdAt;
+    songs[idx] = entry;
+    toast(`💾 "${title}" updated in library!`);
+  } else {
+    songs.unshift(entry);
+    toast(`💾 "${title}" saved to library!`);
+  }
+  state.activeSongId = entry.id;
+  saveLib(songs);
+  autoSave();
+}
+
+function loadSongFromLib(id) {
+  const song = getLib().find(s => s.id === id);
+  if (!song) return toast('❌ Song not found.');
+  state.lines          = JSON.parse(JSON.stringify(song.lines));
+  state.songTitle      = song.title;
+  state.wrapLines      = song.wrapLines !== undefined ? song.wrapLines : true;
+  state.transposeSteps = song.transposeSteps || 0;
+  state.activeSongId   = song.id;
+  state.fontSize       = song.fontSize    || FS_DEF;
+  state.chordFontSize  = song.chordFontSize || Math.round(state.fontSize * 0.82);
+  state.chordColor     = song.chordColor  || '';
+  state.alignment      = song.alignment   || 'left';
+  state.orientation    = song.orientation || 'portrait';
+
+  document.getElementById('songTitleInput').value = song.title;
+  const wb = document.getElementById('wrapToggle');
+  wb.textContent = state.wrapLines ? '↩ On' : '→ Off';
+  wb.classList.toggle('active', state.wrapLines);
+
+  setTrDisp(state.transposeSteps);
+  applyOrientation(state.orientation);
+  renderEditor();
+  applyAlignment(state.alignment);
+  showEditor();
+  closeModal('libraryModal');
+  autoSave();
+  toast(`🎵 Loaded: "${song.title}"`);
+}
+
+function deleteSongFromLib(id, title) {
+  showConfirm({
+    title: 'Delete Song',
+    msg: `Delete "${title}" from your library? This cannot be undone.`,
+    okLabel: 'Delete',
+    danger: true,
+    onOk: () => {
+      const songs = getLib();
+      const song = songs.find(s => s.id === id);
+      if (song) {
+        song.deleted = true;
+        song.updatedAt = Date.now();
+        saveLib(songs);
+      }
+      if (state.activeSongId === id) state.activeSongId = null;
+      renderLibraryModal();
+      toast(`🗑 "${title}" deleted.`);
+    }
+  });
+}
+
+/* ── Library UI ─────────────────────────────────────────── */
+function openLibraryModal() { renderLibraryModal(); openModal('libraryModal'); }
+
+function renderLibraryModal() {
+  const grid  = document.getElementById('songGrid');
+  const allSongs = getLib();
+  const songs = allSongs.filter(s => !s.deleted);
+  grid.innerHTML = '';
+  if (!songs.length) {
+    grid.innerHTML = `<div class="lib-empty"><div class="lib-empty-icon">🎸</div>
+      <div class="lib-empty-txt">No songs saved yet.<br>
+      Click <strong>💾 Save</strong> to add your first song to the library.</div></div>`;
+    return;
+  }
+  songs.forEach(song => {
+    const lc = song.lines.filter(l => !l.isEmpty && l.words?.length).length;
+    const cc = song.lines.reduce((n,l) => n + (l.words||[]).filter(w=>w.chord).length, 0);
+    const active = song.id === state.activeSongId;
+
+    const card = document.createElement('div');
+    card.className = 'song-card' + (active ? ' active-s' : '');
+    card.innerHTML = `
+      ${active ? '<span class="active-badge">Editing</span>' : ''}
+      <div class="sc-title">${escHtml(song.title)}</div>
+      <div class="sc-meta">Updated ${timeAgo(song.updatedAt)}</div>
+      <div class="sc-stats">
+        <span class="sc-stat">${lc} line${lc!==1?'s':''}</span>
+        <span class="sc-stat">${cc} chord${cc!==1?'s':''}</span>
+      </div>
+      <div class="sc-acts">
+        <button class="btn btn-primary" style="flex:1;font-size:.7rem;padding:5px 8px;" data-load="${song.id}">Load</button>
+        <button class="btn btn-danger" style="font-size:.7rem;padding:5px 8px;" data-del="${song.id}" data-title="${escHtml(song.title)}">🗑</button>
+      </div>`;
+
+    card.querySelector('[data-load]').addEventListener('click', e => { e.stopPropagation(); loadSongFromLib(song.id); });
+    card.querySelector('[data-del]').addEventListener('click', e => { e.stopPropagation(); deleteSongFromLib(song.id, song.title); });
+    card.addEventListener('click', () => loadSongFromLib(song.id));
+    grid.appendChild(card);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODAL HELPERS
+══════════════════════════════════════════════════════════ */
+function openModal(id)  { document.getElementById(id).classList.add('on'); }
+function closeModal(id) { document.getElementById(id).classList.remove('on'); }
+
+/* ══════════════════════════════════════════════════════════
+   WATERMARK ELEMENT
+══════════════════════════════════════════════════════════ */
+function makeWatermark() {
+  const wm = document.createElement('div');
+  wm.className = 'view-watermark';
+  wm.innerHTML = `
+    <div class="wm-name">${escHtml(state.wmName)}</div>
+    <div class="wm-min">${escHtml(state.wmMin)}</div>
+    <div class="wm-glory">${escHtml(state.wmGlory)}</div>`;
+  return wm;
+}
+
+/* ══════════════════════════════════════════════════════════
+   VIEW MODE
+══════════════════════════════════════════════════════════ */
+function renderViewMode() {
+  const sheet = document.getElementById('viewSheet');
+  sheet.innerHTML = '';
+  const fs = state.fontSize;
+  const cfs = state.chordFontSize || Math.round(fs * 0.82);
+
+  const titleVal = document.getElementById('songTitleInput').value || state.songTitle;
+  if (titleVal) {
+    const te = document.createElement('div');
+    te.className = 'view-song-title'; te.textContent = titleVal;
+    sheet.appendChild(te);
+  }
+
+  state.lines.forEach(line => {
+    if (line.isEmpty || !line.words?.length) {
+      const sp = document.createElement('div'); sp.className = 'view-empty'; sheet.appendChild(sp); return;
+    }
+    const row = document.createElement('div');
+    row.className = `view-line al-${state.alignment}`;
+
+    line.words.forEach(wd => {
+      const bl = document.createElement('div'); bl.className = 'view-block';
+      const cs = document.createElement('span');
+      cs.className = 'view-chord' + (!wd.chord ? ' empty' : '');
+      cs.style.fontSize = cfs + 'px';
+      if (state.chordColor) cs.style.color = state.chordColor;
+      cs.textContent = wd.chord || '\u00A0';
+      const ls = document.createElement('span');
+      ls.className = 'view-lyric'; ls.style.fontSize = fs + 'px';
+      ls.textContent = wd.text;
+      bl.appendChild(cs); bl.appendChild(ls); row.appendChild(bl);
+    });
+    sheet.appendChild(row);
+  });
+
+  // Watermark always at the bottom of clean view
+  sheet.appendChild(makeWatermark());
+}
+
+/* ══════════════════════════════════════════════════════════
+   EXPORT HELPERS
+══════════════════════════════════════════════════════════ */
+function buildExportEl() {
+  renderViewMode();
+  const clone = document.getElementById('viewSheet').cloneNode(true);
+  Object.assign(clone.style, {
+    position: 'fixed', left: '-9999px', top: '0',
+    width: state.orientation === 'landscape' ? '1123px' : '794px',
+    background: state.isDarkMode ? '#1e1e2e' : '#ffffff', padding: '48px 56px',
+    fontFamily: "'Inter',sans-serif", zIndex: '-1',
+  });
+  document.body.appendChild(clone);
+  return clone;
+}
+
+function fname(ext) {
+  const base = (document.getElementById('songTitleInput').value || 'chords')
+    .replace(/[^a-z0-9_\-\s]/gi,'').replace(/\s+/g,'_');
+  return base + '.' + ext;
+}
+
+function dlUrl(href, name) { const a=document.createElement('a');a.href=href;a.download=name;a.click(); }
+function tick() { return new Promise(r => setTimeout(r, 80)); }
+
+/* ── Export PNG ──────────────────────────────────────────── */
+async function exportPng() {
+  progress(true, 'Generating PNG…'); await tick();
+  const el = buildExportEl();
+  try {
+    const bgColor = state.isDarkMode ? '#1e1e2e' : '#ffffff';
+    const canvas = await html2canvas(el, { backgroundColor:bgColor, scale:2, useCORS:true, logging:false });
+    dlUrl(canvas.toDataURL('image/png'), fname('png'));
+    toast('✅ PNG exported!');
+  } catch(e) { console.error(e); toast('❌ PNG failed.'); }
+  finally { el.remove(); progress(false); }
+}
+
+/* ── Export PDF ──────────────────────────────────────────── */
+async function exportPdf() {
+  progress(true, 'Generating PDF…'); await tick();
+  const el = buildExportEl();
+  try {
+    const bgColor = state.isDarkMode ? '#1e1e2e' : '#ffffff';
+    const canvas = await html2canvas(el, { backgroundColor:bgColor, scale:2, useCORS:true, logging:false });
+    const { jsPDF } = window.jspdf;
+    const img = canvas.toDataURL('image/jpeg', 0.97);
+    // A4 in mm: 210 × 297 (portrait), 297 × 210 (landscape)
+    const orient = state.orientation === 'landscape' ? 'landscape' : 'portrait';
+    const pdf = new jsPDF({ orientation: orient, unit: 'mm', format: 'a4' });
+    const pW = pdf.internal.pageSize.getWidth();
+    const pH = pdf.internal.pageSize.getHeight();
+    const imgW = canvas.width / 2, imgH = canvas.height / 2;
+    const scale = Math.min(pW / imgW * 25.4 / 96, pH / imgH * 25.4 / 96);
+    const dw = imgW * scale, dh = imgH * scale;
+    const x = (pW - dw) / 2, y = (pH - dh) / 2;
+    pdf.addImage(img, 'JPEG', x < 0 ? 0 : x, y < 0 ? 0 : y,
+      Math.min(dw, pW), Math.min(dh, pH));
+    pdf.save(fname('pdf'));
+    toast('✅ PDF exported!');
+  } catch(e) { console.error(e); toast('❌ PDF failed.'); }
+  finally { el.remove(); progress(false); }
+}
+
+/* ── Export DOCX ─────────────────────────────────────────── */
+async function exportDocx() {
+  progress(true, 'Generating DOCX…'); await tick();
+  try {
+    const { Document, Packer, Paragraph, TextRun, AlignmentType, PageOrientation } = window.docx;
+    const title = document.getElementById('songTitleInput').value || 'Untitled Song';
+    const fs = state.fontSize;
+    const lSize  = Math.round(fs * 2.2);   // half-points
+    const cfs    = state.chordFontSize || Math.round(fs * 0.82);
+    const cSize  = Math.round(cfs * 2.2);
+    const cColor = (state.chordColor || '222222').replace('#','');
+
+    const alignMap = { left: AlignmentType.LEFT, center: AlignmentType.CENTER,
+                       right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };
+    const align = alignMap[state.alignment] || AlignmentType.LEFT;
+
+    const children = [];
+
+    // Title
+    children.push(new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: title, bold:true, size:36, color:'111111', font:'Calibri' })],
+      spacing: { after: 280 },
+    }));
+
+    // Lyrics + chords
+    state.lines.forEach(line => {
+      if (line.isEmpty || !line.words?.length) {
+        children.push(new Paragraph({ text:'', spacing:{ after:60 } })); return;
+      }
+      if (line.words.some(w => w.chord)) {
+        children.push(new Paragraph({
+          alignment: align,
+          children: line.words.map(w =>
+            new TextRun({ text: (w.chord||'').padEnd(Math.max((w.chord||'').length, w.text.length+1),' '),
+              bold:true, font:'Courier New', size:cSize, color:cColor })),
+          spacing:{ after:0 },
+        }));
+      }
+      children.push(new Paragraph({
+        alignment: align,
+        children: [new TextRun({ text: line.words.map(w=>w.text.padEnd(Math.max(w.text.length, (w.chord||'').length),' ')).join(' '),
+          font:'Calibri', size:lSize, color:'111111' })],
+        spacing:{ after:80 },
+      }));
+    });
+
+    // Watermark section
+    children.push(new Paragraph({ text:'', spacing:{ after:300 } }));
+    children.push(new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text:'─────────────────────', color:'bbbbbb', size:14 })],
+      spacing:{ after:40 },
+    }));
+    if (state.wmName) {
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text:state.wmName, bold:true, size:22, color:'444444', font:'Calibri' })],
+        spacing:{ after:20 },
+      }));
+    }
+    if (state.wmMin) {
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text:state.wmMin, bold:true, size:16, color:'666666', font:'Calibri' })],
+        spacing:{ after:16 },
+      }));
+    }
+    if (state.wmGlory) {
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text:state.wmGlory, italics:true, size:14, color:'999999', font:'Calibri' })],
+        spacing:{ after:0 },
+      }));
+    }
+
+    const doc = new Document({
+      sections: [{
+        properties: {
+          page: {
+            size: state.orientation === 'landscape'
+              ? { orientation: PageOrientation.LANDSCAPE }
+              : { orientation: PageOrientation.PORTRAIT },
+          }
+        },
+        children,
+      }]
+    });
+    const blob = await Packer.toBlob(doc);
+    const url  = URL.createObjectURL(blob);
+    dlUrl(url, fname('docx'));
+    URL.revokeObjectURL(url);
+    toast('✅ DOCX exported!');
+  } catch(e) { console.error(e); toast('❌ DOCX failed: ' + e.message); }
+  finally { progress(false); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   MAIN FLOW
+══════════════════════════════════════════════════════════ */
+function generateEditorFromText(text) {
+  const parsed = parseLyrics(text);
+  if (!parsed.length || parsed.every(l => l.isEmpty)) { toast('⚠️ Please enter some lyrics.'); return; }
+  // Preserve chords if same word count
+  const old = state.lines;
+  state.lines = parsed.map((line, li) => {
+    if (line.isEmpty) return line;
+    if (old[li] && !old[li].isEmpty) {
+      line.words = line.words.map((w, wi) => ({
+        ...w, chord: old[li].words[wi]?.chord || ''
+      }));
+    }
+    return line;
+  });
+  state.activeSongId = state.activeSongId; // preserve if editing a library song
+  state.transposeSteps = 0; setTrDisp(0);
+  renderEditor();
+  applyAlignment(state.alignment);
+  showEditor();
+  autoSave();
+}
+
+function showEditor() {
+  document.getElementById('heroSection').classList.add('hidden');
+  document.getElementById('editorContainer').classList.add('visible');
+}
+
+function showHero() {
+  document.getElementById('heroSection').classList.remove('hidden');
+  document.getElementById('editorContainer').classList.remove('visible');
+}
+
+function startNewSong() {
+  showConfirm({
+    title: 'New Song',
+    msg: 'Start a fresh song? Your current work is auto-saved. Save to Library first to keep it permanently.',
+    okLabel: '🆕 New Song',
+    danger: false,
+    onOk: () => {
+      state.lines = []; state.activeSongId = null; state.transposeSteps = 0; state.songTitle = '';
+      document.getElementById('songTitleInput').value = '';
+      document.getElementById('lyricsInput').value = '';
+      setTrDisp(0); autoSave(); showHero();
+    }
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   THEME
+══════════════════════════════════════════════════════════ */
+function toggleTheme() {
+  state.isDarkMode = !state.isDarkMode;
+  document.body.classList.toggle('light-mode', !state.isDarkMode);
+  document.getElementById('themeIcon').textContent = state.isDarkMode ? '☀️' : '🌙';
+  autoSave();
+}
+
+/* ══════════════════════════════════════════════════════════
+   PWA
+══════════════════════════════════════════════════════════ */
+function registerPWA() {
+  if ('serviceWorker' in navigator)
+    navigator.serviceWorker.register('./sw.js')
+      .then(r => { r.update(); })
+      .catch(e => console.warn('[iStrum] SW:', e));
+}
+
+/* ══════════════════════════════════════════════════════════
+   EVENT LISTENERS
+══════════════════════════════════════════════════════════ */
+
+// Generate
+document.getElementById('generateBtn').addEventListener('click', () => {
+  const t = document.getElementById('lyricsInput').value.trim();
+  if (!t) return toast('⚠️ Please enter some lyrics.');
+  generateEditorFromText(t);
+});
+document.getElementById('clearBtn').addEventListener('click', () =>
+  document.getElementById('lyricsInput').value = '');
+document.getElementById('lyricsInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) document.getElementById('generateBtn').click();
+});
+
+// Paste lyrics modal
+document.getElementById('pasteLyricsBtn').addEventListener('click', () => {
+  const cur = state.lines.map(l => l.isEmpty ? '' : l.words.map(w=>w.text).join(' ')).join('\n');
+  document.getElementById('modalLyricsInput').value = cur;
+  openModal('pasteModal');
+  setTimeout(() => document.getElementById('modalLyricsInput').focus(), 80);
+});
+['pasteClose','modalCancelBtn'].forEach(id =>
+  document.getElementById(id).addEventListener('click', () => closeModal('pasteModal')));
+document.getElementById('pasteModal').addEventListener('click', e => {
+  if (e.target.id === 'pasteModal') closeModal('pasteModal'); });
+document.getElementById('modalApplyBtn').addEventListener('click', () => {
+  const t = document.getElementById('modalLyricsInput').value.trim();
+  if (!t) return toast('⚠️ Please enter lyrics.');
+  closeModal('pasteModal'); generateEditorFromText(t);
+});
+document.getElementById('modalLyricsInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) document.getElementById('modalApplyBtn').click();
+});
+
+// Edit lyrics
+document.getElementById('editLyricsBtn').addEventListener('click', () => {
+  const cur = state.lines.map(l => l.isEmpty ? '' : l.words.map(w=>w.text).join(' ')).join('\n');
+  document.getElementById('modalLyricsInput').value = cur;
+  openModal('pasteModal');
+  setTimeout(() => document.getElementById('modalLyricsInput').focus(), 80);
+});
+
+// Library
+document.getElementById('libraryBtn').addEventListener('click', openLibraryModal);
+document.getElementById('libraryClose').addEventListener('click', () => closeModal('libraryModal'));
+document.getElementById('libraryModal').addEventListener('click', e => {
+  if (e.target.id === 'libraryModal') closeModal('libraryModal'); });
+document.getElementById('libNewBtn').addEventListener('click', () => { closeModal('libraryModal'); startNewSong(); });
+
+// Save to library
+document.getElementById('saveToLibraryBtn').addEventListener('click', saveSongToLib);
+
+// New song
+document.getElementById('newSongBtn').addEventListener('click', startNewSong);
+
+// Clear chords
+document.getElementById('clearAllBtn').addEventListener('click', () => {
+  showConfirm({
+    title: 'Clear All Chords',
+    msg: 'Remove all chords from the current song? Lyrics are kept.',
+    okLabel: 'Clear Chords',
+    danger: true,
+    onOk: () => {
+      state.lines.forEach(l => l.words?.forEach(w => w.chord = ''));
+      renderEditor(); autoSave(); toast('🗑 All chords cleared.');
+    }
+  });
+});
+
+// Clear App Cache
+document.getElementById('appClearCacheBtn').addEventListener('click', () => {
+  showConfirm({
+    title: 'Clear App Cache',
+    msg: 'This will delete ALL local storage data, including your library and settings. This cannot be undone. Proceed?',
+    okLabel: 'Yes, clear cache',
+    danger: true,
+    onOk: () => {
+      localStorage.clear();
+      window.location.reload();
+    }
+  });
+});
+
+// Delete Song
+document.getElementById('deleteSongBtn').addEventListener('click', () => {
+  if (!state.activeSongId) {
+    toast('No saved song is currently active. Use "New Song" or "Clear Chords" instead.');
+    return;
+  }
+  showConfirm({
+    title: 'Delete Active Song',
+    msg: `Delete "${state.songTitle || 'Untitled Song'}" from the library?`,
+    okLabel: 'Yes, delete',
+    danger: true,
+    onOk: () => {
+      const lib = loadLib();
+      const updated = lib.filter(s => s.id !== state.activeSongId);
+      localStorage.setItem('istrum_library', JSON.stringify(updated));
+      state.activeSongId = null;
+      localStorage.removeItem('istrum_autosave');
+      startNewSong();
+      toast('Song deleted from library.');
+    }
+  });
+});
+
+
+// Dropdown auto-close
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('details.dropdown[open]').forEach(d => {
+    if (!d.contains(e.target)) d.removeAttribute('open');
+  });
+});
+
+// Wrap
+document.getElementById('wrapToggle').addEventListener('click', () => {
+  state.wrapLines = !state.wrapLines;
+  const b = document.getElementById('wrapToggle');
+  b.textContent = state.wrapLines ? '↩ On' : '→ Off';
+  b.classList.toggle('active', state.wrapLines);
+  document.querySelectorAll('.chord-line:not(.empty-line)').forEach(r =>
+    r.classList.toggle('nowrap', !state.wrapLines));
+  autoSave();
+});
+
+// Flats notation
+document.getElementById('flatsToggle').addEventListener('click', () => {
+  state.useFlats = !state.useFlats;
+  document.getElementById('flatsToggle').textContent = state.useFlats ? '♭ Flats' : '♯ Sharps';
+  renderKeyboardRoots();
+  applyTransposeDelta(0); // Recalculate format in Editor
+  autoSave();
+});
+
+// Transpose
+document.getElementById('transposeUp').addEventListener('click', () => {
+  state.transposeSteps++; setTrDisp(state.transposeSteps); applyTransposeDelta(1); autoSave();
+});
+document.getElementById('transposeDown').addEventListener('click', () => {
+  state.transposeSteps--; setTrDisp(state.transposeSteps); applyTransposeDelta(-1); autoSave();
+});
+document.getElementById('transposeReset').addEventListener('click', () => {
+  if (!state.transposeSteps) return;
+  applyTransposeDelta(-state.transposeSteps); state.transposeSteps = 0; setTrDisp(0); autoSave();
+});
+
+// View modal
+document.getElementById('viewModeBtn').addEventListener('click', () => {
+  if (!state.lines.length) return toast('⚠️ Nothing to preview.');
+  renderViewMode(); openModal('viewModal');
+});
+document.getElementById('viewClose').addEventListener('click', () => closeModal('viewModal'));
+document.getElementById('viewModal').addEventListener('click', e => {
+  if (e.target.id === 'viewModal') closeModal('viewModal'); });
+document.getElementById('vExpPng').addEventListener('click', () => { closeModal('viewModal'); setTimeout(exportPng, 200); });
+document.getElementById('vExpPdf').addEventListener('click', () => { closeModal('viewModal'); setTimeout(exportPdf, 200); });
+document.getElementById('vExpDocx').addEventListener('click', exportDocx);
+
+// Header exports
+document.getElementById('exportPng').addEventListener('click', exportPng);
+document.getElementById('exportPdf').addEventListener('click', exportPdf);
+document.getElementById('exportDocx').addEventListener('click', exportDocx);
+
+// Theme
+document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+
+// Footer Customize
+document.getElementById('editFooterBtn').addEventListener('click', () => {
+  document.getElementById('wmNameInp').value = state.wmName;
+  document.getElementById('wmMinInp').value = state.wmMin;
+  document.getElementById('wmGloryInp').value = state.wmGlory;
+  document.querySelectorAll('.dropdown').forEach(d => d.removeAttribute('open'));
+  openModal('footerModal');
+});
+document.getElementById('footerCloseBtn').addEventListener('click', () => closeModal('footerModal'));
+document.getElementById('footerCancelBtn').addEventListener('click', () => closeModal('footerModal'));
+document.getElementById('footerSaveBtn').addEventListener('click', () => {
+  state.wmName  = document.getElementById('wmNameInp').value;
+  state.wmMin   = document.getElementById('wmMinInp').value;
+  state.wmGlory = document.getElementById('wmGloryInp').value;
+  autoSave();
+  closeModal('footerModal');
+  toast('✅ Footer configured!');
+});
+
+// Song title
+document.getElementById('songTitleInput').addEventListener('input', () => {
+  const t = document.getElementById('songTitleInput').value;
+  const d = document.getElementById('songTitleDisplay');
+  d.textContent = t; d.style.display = t ? 'block' : 'none'; d.style.color = 'var(--p-title)';
+  state.songTitle = t; autoSave();
+});
+
+/* ── Paper toolbar ──────────────────────────────────────── */
+// Font size
+document.getElementById('fontDec').addEventListener('click', () => {
+  if (state.fontSize <= FS_MIN) return;
+  state.fontSize -= 1; applyFontSize(true); autoSave();
+});
+document.getElementById('fontInc').addEventListener('click', () => {
+  if (state.fontSize >= FS_MAX) return;
+  state.fontSize += 1; applyFontSize(true); autoSave();
+});
+
+// Chord size & color
+document.getElementById('cfontDec').addEventListener('click', () => {
+  if (state.chordFontSize <= FS_MIN) return;
+  state.chordFontSize -= 1; applyFontSize(true); autoSave();
+});
+document.getElementById('cfontInc').addEventListener('click', () => {
+  if (state.chordFontSize >= FS_MAX) return;
+  state.chordFontSize += 1; applyFontSize(true); autoSave();
+});
+
+document.getElementById('chordColorPicker').addEventListener('input', (e) => {
+  state.chordColor = e.target.value;
+  applyFontSize(false); // live updates colors via this func
+  autoSave();
+});
+document.getElementById('resetColorBtn').addEventListener('click', () => {
+  state.chordColor = '';
+  document.getElementById('chordColorPicker').value = '#1a1a1a';
+  applyFontSize(false);
+  autoSave();
+});
+
+// Alignment
+['alLeft','alCenter','alRight','alJust'].forEach((id, i) => {
+  const map = ['left','center','right','justify'];
+  document.getElementById(id).addEventListener('click', () => {
+    applyAlignment(map[i]); autoSave();
+  });
+});
+
+// Orientation
+document.getElementById('portraitBtn').addEventListener('click', () => { applyOrientation('portrait'); autoSave(); });
+document.getElementById('landscapeBtn').addEventListener('click', () => { applyOrientation('landscape'); autoSave(); });
+
+// Escape key closes any open modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['pasteModal','viewModal','libraryModal','confirmModal'].forEach(id => closeModal(id));
+    hideSugg();
+  }
+});
+
+// PWA install
+let _install = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); _install = e;
+  document.getElementById('installBtn').style.display = 'inline-flex';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!_install) return; _install.prompt();
+  const {outcome} = await _install.userChoice;
+  if (outcome === 'accepted') { toast('🎉 iStrum installed!'); document.getElementById('installBtn').style.display='none'; }
+  _install = null;
+});
+
+/* ══════════════════════════════════════════════════════════
+   CLOUD SYNC (JSONBin)
+══════════════════════════════════════════════════════════ */
+document.getElementById('openSyncBtn').addEventListener('click', () => {
+  document.getElementById('syncKeyInp').value = localStorage.getItem('istrum_sync_key') || '';
+  document.getElementById('syncBinInp').value = localStorage.getItem('istrum_sync_bin') || '';
+  closeModal('libraryModal');
+  openModal('syncModal');
+});
+document.getElementById('syncClose').addEventListener('click', () => closeModal('syncModal'));
+document.getElementById('syncModal').addEventListener('click', e => { if (e.target.id === 'syncModal') closeModal('syncModal'); });
+
+function mergeLibraries(localLib, cloudLib) {
+  const merged = [...localLib];
+  cloudLib.forEach(cloudSong => {
+    const localIdx = merged.findIndex(s => s.id === cloudSong.id);
+    if (localIdx === -1) {
+      merged.push(cloudSong);
+    } else {
+      const localTime = merged[localIdx].updatedAt || 0;
+      const cloudTime = cloudSong.updatedAt || 0;
+      if (cloudTime > localTime) {
+        merged[localIdx] = cloudSong;
+      }
+    }
+  });
+  return merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+async function syncPush() {
+  const key = document.getElementById('syncKeyInp').value.trim();
+  const bin = document.getElementById('syncBinInp').value.trim();
+  if (!key) return toast('⚠️ Master Key is required for pushing.');
+  
+  localStorage.setItem('istrum_sync_key', key);
+  progress(true, 'Pushing to Cloud…');
+  
+  try {
+    const localLib = getLib();
+    let finalLib = localLib;
+    let url = 'https://api.jsonbin.io/v3/b';
+    let method = 'POST';
+    const headers = { 'Content-Type': 'application/json', 'X-Master-Key': key };
+
+    if (bin) {
+      url += '/' + bin;
+      method = 'PUT';
+      // Fetch cloud first to merge and prevent data loss
+      const fetchRes = await fetch(url + '/latest', { headers: { 'X-Master-Key': key } });
+      const fetchResult = await fetchRes.json();
+      if (fetchRes.ok && Array.isArray(fetchResult.record?.iStrumLibrary)) {
+        finalLib = mergeLibraries(localLib, fetchResult.record.iStrumLibrary);
+      }
+    }
+    
+    const res = await fetch(url, { method, headers, body: JSON.stringify({ iStrumLibrary: finalLib }) });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Push failed');
+    
+    const newBinId = result.metadata?.id || bin;
+    if (newBinId) {
+      localStorage.setItem('istrum_sync_bin', newBinId);
+      document.getElementById('syncBinInp').value = newBinId;
+    }
+    toast('✅ Library successfully pushed to cloud!');
+  } catch (err) {
+    console.error(err);
+    toast('❌ Push Error: ' + err.message);
+  } finally {
+    progress(false);
+  }
+}
+
+async function syncPull() {
+  const key = document.getElementById('syncKeyInp').value.trim();
+  const bin = document.getElementById('syncBinInp').value.trim();
+  if (!bin) return toast('⚠️ Bin ID is required to pull data.');
+  
+  localStorage.setItem('istrum_sync_key', key);
+  localStorage.setItem('istrum_sync_bin', bin);
+  progress(true, 'Pulling from Cloud…');
+  
+  try {
+    const headers = {};
+    if (key) headers['X-Master-Key'] = key;
+    
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${bin}/latest`, { headers });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Pull failed');
+    
+    const cloudLib = result.record?.iStrumLibrary;
+    if (!Array.isArray(cloudLib)) throw new Error('Invalid library format in cloud.');
+    
+    const localLib = getLib();
+    const finalLib = mergeLibraries(localLib, cloudLib);
+    
+    saveLib(finalLib);
+    toast('✅ Library successfully pulled from cloud!');
+    closeModal('syncModal');
+    if (document.getElementById('libraryModal').classList.contains('show')) {
+      renderLibraryModal();
+    }
+  } catch (err) {
+    console.error(err);
+    toast('❌ Pull Error: ' + err.message);
+  } finally {
+    progress(false);
+  }
+}
+
+document.getElementById('syncPushBtn').addEventListener('click', syncPush);
+document.getElementById('syncPullBtn').addEventListener('click', syncPull);
+
+/* ══════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════ */
+function init() {
+  initStickyKeyboard();
+  registerPWA();
+
+  const saved = loadAutoSave();
+
+  if (saved && state.lines.length > 0) {
+    // Restore song title
+    if (state.songTitle) document.getElementById('songTitleInput').value = state.songTitle;
+
+    // Restore wrap
+    const wb = document.getElementById('wrapToggle');
+    wb.textContent = state.wrapLines ? '↩ On' : '→ Off';
+    wb.classList.toggle('active', state.wrapLines);
+
+    // Restore theme
+    if (!state.isDarkMode) {
+      document.body.classList.add('light-mode');
+      document.getElementById('themeIcon').textContent = '🌙';
+    }
+
+    // Restore paper controls
+    applyOrientation(state.orientation);
+    setTrDisp(state.transposeSteps);
+    
+    // Restore chord color picker
+    if (state.chordColor) {
+      document.getElementById('chordColorPicker').value = state.chordColor;
+    }
+
+    // Render editor
+    renderEditor();
+    applyAlignment(state.alignment);
+    applyFontSize(false);
+    showEditor();
+
+    // Show last-saved info
+    const ago = saved.savedAt ? timeAgo(saved.savedAt) : '';
+    const lbl = document.getElementById('lastSvLabel');
+    if (lbl && ago) lbl.textContent = `Last saved: ${ago}`;
+
+    const src = state.activeSongId ? ' (from library)' : '';
+    toast(`📂 Session restored${ago ? ` · ${ago}` : ''}${src}`, 2800);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

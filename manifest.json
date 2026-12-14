@@ -1,0 +1,42 @@
+{
+  "name": "iStrum Chords – Church Hymns & Music Ministry",
+  "short_name": "iStrum",
+  "description": "Organize, format, transpose, and download chord sheets and lyrics for church worship teams and beginner musicians.",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "categories": ["music", "productivity", "utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore Hymns",
+      "short_name": "Hymns",
+      "description": "Browse and search church hymn chord sheets",
+      "url": "./index.php#explorer",
+      "icons": [{ "src": "icons/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Creator Portal",
+      "short_name": "Creator",
+      "description": "Open Admin Hymn Editor",
+      "url": "./admin.php",
+      "icons": [{ "src": "icons/icon.svg", "sizes": "any" }]
+    }
+  ]
+}
